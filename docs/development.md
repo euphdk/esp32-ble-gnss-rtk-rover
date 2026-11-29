@@ -148,3 +148,25 @@ The tests cover:
 - Receiver baud selection, command bytes, checksums, delays, repeated boots, and write failure without receiver responses.
 
 The host tests do not compile or emulate the ESP32 BLE stack or OLED hardware.
+
+## Continuous integration
+
+GitHub Actions runs [the CI workflow](../.github/workflows/ci.yml) for each pull request and each push to `main`.
+CI tests the pull request head commit, and the [merge rule](../AGENTS.md#manager-merge-authority) requires this head to contain the newest `origin/main`.
+The workflow has these jobs:
+
+| Job | Function |
+| --- | --- |
+| `Host tests` | Runs `make test`. |
+| `List environments` | Gets the environment names with `pio project config`. |
+| `Build <env>` | Runs `make build ENV=<env>`. There is one job for each environment. |
+
+A new environment in `platformio.ini` gets a build job automatically.
+A failed test or build makes the workflow fail. A failed build does not stop the other builds.
+A new push to a pull request cancels the previous run for that pull request.
+
+The `List environments` job and the build jobs use PlatformIO Core 6.2.0.
+The build jobs cache `~/.platformio` and the pip cache. The cache key changes when `platformio.ini` changes.
+All build jobs share this cache. Thus, each job installs the packages for all environments.
+
+CI does not upload firmware or do hardware checks.
