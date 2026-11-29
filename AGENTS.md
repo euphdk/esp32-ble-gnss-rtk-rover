@@ -7,7 +7,7 @@ This project is PlatformIO and Arduino firmware for an ESP32 BLE GNSS RTK rover 
 - The ESP32 forwards the receiver's NMEA and binary output to the phone over a BLE UART service.
 - The ESP32 forwards the phone's RTCM corrections to the receiver UART without changes.
 - The optional 128×64 SSD1306 OLED shows fix quality, UTC date and time, GST accuracy, correction staleness, and BLE connection notifications.
-- The receiver computes the RTK solution. The firmware does not change the receiver's position data.
+- The receiver computes the RTK solution. The current firmware does not change the receiver's position data. A feature can change it under the Stream Integrity rule.
 
 The default target is the Seeed Studio XIAO ESP32-C6 with a Quectel LC29H(DA) and the OLED (`xiao-esp32-c6-lc29h-da-oled`).
 ESP32-C3 SuperMini and ESP32-S3 targets, and u-blox ZED-F9P receiver targets, remain supported. `platformio.ini` defines all environments.
@@ -56,7 +56,7 @@ Uploads, the serial monitor, and checks with a receiver, the OLED, SW Maps, or N
 
 - **Simplicity & Control Flow:** Write top-to-bottom code with named phases and early returns. Keep call sites thin and share small helpers instead of duplicating logic.
 - **No Speculative Code:** Every field, parameter, constant, and return value must have a producer and a consumer in the same change. Do not add build flags, environments, or configuration options without a user.
-- **Transparent Bridge:** Forward receiver output and RTCM corrections byte for byte. Do not change, drop, or reorder bytes. Parse a copy for status and display only.
+- **Stream Integrity:** The current firmware forwards receiver output and RTCM corrections byte for byte, and parses a copy for status and display. This is the default, not a fixed limit. A feature can add, change, or remove data in either stream when it needs to. Examples are an extra NMEA sentence or a tilt-compensated position. Make each change on purpose. Insert or replace data only at complete sentence or message boundaries. Keep NMEA checksums valid, and do not break binary receiver messages. Keep related fields consistent, for example the GST accuracy for a changed position. Record the change and its reason in `docs/ble-protocol.md` or the feature document.
 - **Boundary Validation:** Validate external input once where it enters: receiver UART data, BLE writes, and build flags. Unsupported build flag values must fail compilation.
 - **Receiver Commands:** Send only receiver commands that vendor documentation or a hardware test verifies. Do not guess commands. Record each command and its source in `docs/receivers.md`.
 - **Concurrency & Real Time:** Protect state that BLE callbacks, FreeRTOS tasks, and `loop()` share with `sharedMux`. Keep critical sections and BLE callbacks short. Do not block, log, or use heap allocation in a BLE callback. Use unsigned subtraction for `millis()` intervals so that wraparound is safe.

@@ -39,7 +39,7 @@ The LC29H(DA) has no IMU. It cannot do tilt compensation [16, 17].
 DIY tilt compensation with a hobby 9-axis sensor is not recommended.
 The BNO085 heading is typically accurate to 5°, and its static tilt error is 1.5° [23].
 At 2 m and 15° tilt, these errors give about 5–10 cm [Inf].
-Purpose (b) also changes the position data. This conflicts with the Transparent Bridge rule in `AGENTS.md`.
+If the firmware does the compensation, it changes the receiver position data. The Stream Integrity rule in `AGENTS.md` permits this as a documented feature.
 
 ## Sensor candidates
 
@@ -156,8 +156,10 @@ gpsd does not report attitude from `$PASHR` [9].
 | Generic NMEA apps | Receive the tilt | Do not receive the tilt [Inf] |
 | SW Maps | Effect of unknown `XDR` not tested | No effect expected [Inf] |
 | Raw NMEA logs | Contain tilt and positions | Do not contain tilt |
-| Project rules | Conflicts with the Transparent Bridge rule | No rule change |
+| Firmware work | Insert `XDR` only between complete receiver sentences. Binary ZED-F9P output makes this harder. | Receiver stream stays the same |
 
+Both options are permitted by the Stream Integrity rule in `AGENTS.md`.
+The main stream gives the most standard behavior. Test SW Maps with the extra `XDR` sentences first.
 A separate characteristic with the same `XDR` text is the safer choice when only a custom app uses the tilt.
 
 ## Open decisions
