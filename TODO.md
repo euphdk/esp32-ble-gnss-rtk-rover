@@ -10,3 +10,10 @@ GST availability on the LC29H(DA) depends on the receiver firmware. The [2026 Qu
 - [ ] After Quectel verifies the firmware and command, enable GST at every boot.
 - [ ] Confirm GST sentences appear on the receiver UART.
 - [ ] Confirm the accuracy fields in [SW Maps](https://aviyaantech.com/swmaps/).
+
+## Tilt sensor
+
+Research is complete. Nothing is implemented. See [tilt sensor research](docs/tilt-sensor.md).
+
+- [ ] Make the open decisions in the research document.
+- [ ] Create a work item for the selected option.

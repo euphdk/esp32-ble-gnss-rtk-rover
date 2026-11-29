@@ -152,6 +152,8 @@ The host tests do not compile or emulate the ESP32 BLE stack or OLED hardware.
 ## Continuous integration
 
 GitHub Actions runs [the CI workflow](../.github/workflows/ci.yml) for each pull request and each push to `main`.
+CI does not run when a change touches only documentation: `**.md`, `docs/**`, and `.opencode/**`.
+A change that also touches one other file starts CI.
 CI tests the pull request head commit, and the [merge rule](../AGENTS.md#manager-merge-authority) requires this head to contain the newest `origin/main`.
 The workflow has these jobs:
 

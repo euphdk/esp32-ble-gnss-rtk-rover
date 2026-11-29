@@ -1,9 +1,19 @@
 name: CI
 
+# A change that touches only these documentation paths does not start CI.
+# Keep both lists the same, and the list in docs/development.md.
 on:
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - ".opencode/**"
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - ".opencode/**"
 
 permissions:
   contents: read
