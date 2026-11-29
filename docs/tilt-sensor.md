@@ -72,7 +72,7 @@ Filters and stored calibration add more code. The ESP32-S3 was not measured.
 | LC29H(DA), current | No | No | NMEA [16, 17] |
 | LC29H(BA/CA) | Yes | No. Vehicle dead reckoning only. | `$PQTMINS`, `$PQTMIMU` [16] |
 | u-blox ZED-F9R | Yes | No. Dead reckoning only. | UBX, NMEA [18] |
-| LG290P or UM980 with a Feyman IM19 | External IM19 | Yes. Host firmware rewrites the NMEA position. | GGA, RMC, and others [20, 21] |
+| LG290P or UM980 with a Feyman IM19 | External IM19 | Yes. Host firmware writes the IM19 result into the NMEA position. | IM19: `$GPFMI` or binary `NAVI` [37]. Host: GGA, RMC, and others [20, 21, 38] |
 | Unicore UM981 / UM981S | Yes | Yes | `#SLANTAPA`, `#SLANTSTATUSA` [22] |
 
 The IM19 needs position data at 5 Hz or faster and a PPS signal [19].
@@ -84,6 +84,146 @@ SW Maps for Android 3.0.0 added tilt correction for the SW Maps GNSS Surveyor T1
 The T1 uses a UM981 [15].
 No source shows that SW Maps accepts pitch, roll, or pole length from another device.
 For other devices, the device must send a position that it has already compensated [20].
+
+The instrument height in SW Maps depends on the altitude that the device sends:
+
+| Device altitude | SW Maps instrument height |
+| --- | --- |
+| Pole tip height (SparkFun "tip altitude" on) | 0 [54] |
+| Altitude as if the pole were vertical (SparkFun default) | The normal pole height [38, Inf] |
+| ArduSimple Smart Antenna | Pole length + 81 mm [36] |
+
+Do a test with a plumb pole and a tilted pole on one mark to confirm the height convention.
+
+## Tilt compensation options
+
+This section answers two questions: how the ArduSimple IM19 plug-in works, and whether a cheaper design can do the same work.
+
+### ArduSimple IM19 plug-in
+
+- The product is the "Tilt Compensation plugin for RTK Smart Antenna". It costs 276 € (list price 299 €) [33].
+- It plugs into the `IMU` socket of the ArduSimple RTK Smart Antenna [34]. The complete unit costs about 1,035–1,042 € [33, 35, Inf].
+- The vendor states 1 cm to 30° tilt and 2 cm to 60° tilt [33].
+- The user enters the pole length in the web UI. The unit adds its own antenna offset [36].
+- The processor in the Smart Antenna writes the compensated position into the NMEA stream [36].
+
+The field procedure at each start [36]:
+
+1. Hold the pole approximately vertical and still for 10 s.
+2. Apply corrections and wait for RTK Fix.
+3. Keep the pole tip fixed. Rock the pole forward and back about ±30° for 5 s.
+4. Rock the pole left and right about ±30° for 5 s.
+5. If the initialization fails, walk 5 m and do steps 3 and 4 again.
+
+### How the IM19 works
+
+The IM19 is a GNSS/INS module. Kalman filters combine its IMU data with the receiver position and Doppler velocity [37].
+The filter estimates the attitude and moves the result to the pole tip.
+When the user rocks the pole, the antenna moves sideways. This movement makes the heading observable without a compass [Inf].
+SparkFun also uses the IM19 magnetometer mode to make the initialization faster [38].
+
+| Need | Value [37] |
+| --- | --- |
+| Receiver input | `GPGGA`, `GPRMC`, and `GPGST` for a generic receiver |
+| Rate | 5 Hz or faster |
+| PPS | Necessary |
+| RTK | Fixed solution to initialize |
+| Serial | 115200 baud default |
+| Power | 3.0–3.6 V, 120–140 mA |
+
+The IM19 does not output a standard GGA. It outputs `$GPFMI` (ASCII) and `NAVI` (binary) with position and attitude [37].
+A host processor must write that position into the NMEA sentences.
+The `HRMS` field in `$GPFMI` describes the receiver solution, not the pole tip [37].
+The configuration uses `AT+` commands, for example `AT+CLUB_VECTOR` for the pole vector and `AT+LEVER_ARM` for the antenna offset [19, 37].
+No command was tested on this hardware.
+
+### Fit with the current receiver
+
+- The LC29H(DA) gives RTK at 1 Hz only [39, 57]. The IM19 needs 5 Hz. Thus, the IM19 does not work with the LC29H(DA).
+- The LC29H carrier photo shows a `PPS` LED and a header pin `P`. `P` is probably PPS [Obs, Inf]. Measure it before use.
+- The LC29H(EA) gives 1–10 Hz [57]. A 2024 report says that it gave no GST [40]. The current behavior is not verified.
+- The LG290P is a better known partner. SparkFun feeds the IM19 with GGA, RMC, and GST from an LG290P with firmware 1.4 or later [38].
+
+### Option comparison
+
+Prices come from single shop listings on 2026-11-29. Currency and tax differ.
+
+| Option | Price | Output | ESP32 work | SW Maps |
+| --- | --- | --- | --- | --- |
+| ArduSimple Smart Antenna with IM19 | About 1,035–1,042 € [33, 35] | Compensated NMEA [36] | None. It replaces this rover. | Connection documented [36] |
+| UM981S board | 229.99–244.99 € plus an antenna [42] | `#SLANTAPA` [41]. Compensated GGA not verified. | Commands only, or NMEA conversion | Not tested |
+| UM981S rover (gnss.store) | 484.99–609.99 € [43] | NMEA [43] | None | Tilt in SW Maps not stated [43] |
+| ArduSimple simpleRTK3B Fusion (UM981) | 299 € plus an antenna [44] | Unicore logs [41] | As the UM981S board [Inf] | Not verified |
+| LG290P board with IM19 breakout | About $105 + $200 [45, 46] | `$GPFMI` or `NAVI` [37] | Rewrite NMEA | Works in the SparkFun design [20, 38] |
+| SparkPNT LG290P+IM19 module | $249.95, needs a carrier board [47] | As above | Rewrite NMEA | As SparkFun [Inf] |
+| Level warning only (Grove LIS3DHTR) | About $4.50 [30] | Tilt value | Small | No compensation |
+
+Only the UM981**S** variant states tilt support [42]. Ask the vendor before a purchase:
+
+1. Does the receiver compensate the standard GGA and RMC?
+2. Is the `#SLANTAPA` height ellipsoidal or above sea level?
+3. What is the maximum `#SLANTAPA` rate?
+4. Is the board the S variant?
+
+The UM981 configuration commands are `CONFIG INS SLANTMEAS`, `CONFIG ANTENNADELTAHEN <pole length>`, `CONFIG IMUTOANT OFFSET ...`, `SLANTSTATUSA 1`, and `SLANTAPA ONCHANGED` [22, 41].
+The antenna and the board must attach rigidly to each other.
+
+### DIY fusion with a low-cost IMU
+
+DIY GNSS/INS fusion on the ESP32 is possible as a research project. It is not recommended for survey points [Inf].
+
+- It needs GNSS position and velocity at 5 Hz or faster, PPS time sync, an IMU at 100–200 Hz, a measured lever arm, and heading alignment from motion [37, 51, 52, Inf].
+- Open-source starting points exist, for example KF-GINS [49], INSLIB [50], and `rjl11/GNSS-survey-pole` [48]. None is validated on a survey pole. KF-GINS and INSLIB use GPL and AGPL licenses.
+- INSLIB gives 19 mm horizontal accuracy with a consumer IMU and RTK in a car [50]. Pole use is different.
+- Commercial tilt receivers give 18–32 mm position uncertainty, with larger errors above 30° tilt [53].
+- The ESP32-C6 and ESP32-C3 have no FPU. The ESP32-S3 has one [Obs]. A full filter at 200 Hz is probably too slow without an FPU [Inf].
+- The effort is several person-months [Inf]. The main risk is a wrong point that SW Maps shows as RTK Fix.
+
+### Integration designs
+
+| Design | Effort [Inf] | Main risk |
+| --- | --- | --- |
+| A. UM981S sends compensated GGA. The ESP32 forwards it. | Days | Receiver behavior not verified |
+| B. UM981S. The ESP32 builds NMEA from `#SLANTAPA`. | About 1–2 weeks | Height reference not stated |
+| C. LG290P with IM19. The ESP32 rewrites NMEA. | About 3–6 weeks plus wiring | Timing, GST, invalid states, PPS |
+| D. Copy of SparkFun `Tilt.ino` behavior | Less than C | Wrong accuracy and old positions |
+| E. DIY fusion on the ESP32 | Several person-months | Plausible wrong points |
+| F. ArduSimple Smart Antenna | None in this firmware | Cost. This rover is not used. |
+
+The Stream Integrity rule in `AGENTS.md` permits the NMEA changes in designs B, C, and D.
+
+Do not copy SparkFun `Tilt.ino` without changes [38, Obs]:
+
+- It does not change GST. Thus, the accuracy describes the antenna, not the pole tip.
+- It inserts the newest IM19 values without a time match to the receiver epoch.
+- It checks the compensation state once per second. Old values can continue for about 1 s [Inf].
+
+Designs B and C need these parts:
+
+1. Framing: collect complete NMEA lines in a fixed buffer. Forward binary messages complete.
+2. Epoch match: hold each epoch until the tilt result for the same time arrives, with a timeout. Convert GPS time from `#SLANTAPA` to UTC.
+3. Rewrite: replace the position in GGA, GNS, GLL, and RMC. Calculate new checksums.
+4. GST: for B, use the `#SLANTAPA` standard deviations. For C, calculate a conservative value from the receiver accuracy and the tilt. That formula is a proposal and needs a test [Inf].
+5. Altitude: send the altitude as if the pole were vertical. Then the SW Maps instrument height does not change when tilt mode changes [38, Inf].
+6. Invalid result: do not send an antenna position as a valid tip position. Lower the fix quality and increase GST [55, Inf].
+7. Visibility: show the tilt state on the OLED.
+8. Tests: put framing, matching, and rewrite logic in `include/` with host tests. Use no heap in the data path.
+
+| Item | A and B (UM981S) | C (LG290P with IM19) |
+| --- | --- | --- |
+| ESP32 UARTs | One | Two. The C3 and C6 have no spare high-speed UART [Obs]. The S3 has three. |
+| PPS | Not used by the ESP32 [Inf] | Into the IM19 [37] |
+
+The XIAO ESP32-C6 has unused pins `D0`–`D3` and `D8`–`D10` [Obs]. The Grove Base has one UART port [56].
+
+Hardware acceptance checks for designs A, B, and C:
+
+1. Measure one mark with a plumb pole.
+2. Measure the same mark at about 20° tilt in four directions, and at the tilt limit.
+3. Make sure that the positions and heights agree.
+4. Interrupt RTK, motion, and tilt validity during a recording. Make sure that no old or antenna position shows as a valid point.
+5. Compare the GST values with the measured scatter.
+6. Make sure that all checksums are correct over a long recording.
 
 ## Signal tilt to apps
 
@@ -169,11 +309,16 @@ A separate characteristic with the same `XDR` text is the safer choice when only
 3. Choose how to start the zero calibration. The only button is BOOT, which is a strapping pin.
 4. Choose the BLE transport: a separate characteristic or the main stream.
 5. Choose how the sensor attaches rigidly to the pole.
-6. For (b), choose a budget and a replacement receiver.
+6. For (b), choose a budget and a replacement receiver. The LC29H(DA) cannot do tilt compensation.
+7. For (b), choose UM981S (designs A or B) or LG290P with IM19 (design C).
+8. For (b), choose what the firmware sends when tilt mode is on but the result is not valid.
+9. For (b), choose how the user turns tilt mode on and off and sets the pole length.
 
 ## Limits
 
-- No sensor, OLED timing, BLE throughput, or SW Maps test was done.
+- No sensor, OLED timing, BLE throughput, receiver, IM19, or SW Maps test was done.
+- Effort values and DIY accuracy are estimates.
+- UM981S GGA behavior and LC29H(EA) suitability are not verified.
 - The official NMEA 0183 4.11 and 4.30 texts were not available. The `XDR` structure comes from a third-party copy of version 3.01.
 - The Airmar manual is a third-party copy.
 - Prices and stock come from 2026-11-29 and can change.
@@ -212,3 +357,28 @@ A separate characteristic with the same `XDR` text is the safer choice when only
 30. [Seeed Grove LIS3DHTR product](https://www.seeedstudio.com/Grove-3-Axis-Digital-Accelerometer-LIS3DHTR-p-4533.html)
 31. [Adafruit LSM6DSOX](https://www.adafruit.com/product/4438)
 32. [Adafruit forum, BNO055 I2C](https://forums.adafruit.com/viewtopic.php?t=205215)
+33. [ArduSimple tilt compensation plug-in](https://www.ardusimple.com/product/tilt-compensation-plugin-for-rtk-smart-antenna/)
+34. [ArduSimple plug-in user guide](https://www.ardusimple.com/user-guide-tilt-compensation-plugin-for-rtk-smart-antenna/)
+35. [ArduSimple RTK Smart Antenna Configurable](https://www.ardusimple.com/product/rtk-smart-antenna-configurable/)
+36. [ArduSimple RTK Smart Antenna user guide](https://www.ardusimple.com/user-guide-rtk-smart-antenna/)
+37. [Feyman IM19 datasheet 1.4.1](https://docs.sparkfun.com/SparkFun_GNSS_Flex_System/assets/component_documentation/IM19EI_v1.4.1.pdf)
+38. [SparkFun RTK Everywhere firmware](https://github.com/sparkfun/SparkFun_RTK_Everywhere_Firmware/tree/main/Firmware/RTK_Everywhere) (`Tilt.ino`, `GNSS_LG290P.ino`, commit 3438897)
+39. [Quectel forum, LC29H(DA) rate](https://forums.quectel.com/t/lc29h-da-position-update-rate-configuration-1-hz-limit-pair050-pqtmcfgfixrate/59533) (search excerpt only)
+40. [rtklibexplorer, LC29H(EA)](https://rtklibexplorer.wordpress.com/2024/05/06/configuring-the-quectel-lc29hea-receiver-for-real-time-rtk-solutions/)
+41. [UM981 slant command manual](https://www.ardusimple.com/wp-content/uploads/2024/09/UM981-Slant_Reference-Commands-Manual_EN_R1.0.pdf). Also [UM981S user manual](https://en.unicore.com/uploads/file/UM981S_User%20Manual_EN_R1.1.pdf).
+42. [gnss.store UM981 board](https://gnss.store/products/elt0263)
+43. [gnss.store UM981S rover](https://gnss.store/products/elt0284)
+44. [ArduSimple simpleRTK3B Fusion](https://www.ardusimple.com/product/simplertk3b-fusion/)
+45. [OpenELAB, Waveshare LG290P](https://openelab.com/products/waveshare-33000)
+46. [SparkFun IM19 breakout](https://www.sparkfun.com/sparkfun-9dof-imu-breakout.html) (price from a search excerpt)
+47. [SparkPNT LG290P+IM19 module](https://www.sparkfun.com/sparkpnt-gnss-flex-module-lg290p-im19-imu.html) (price from a search excerpt)
+48. [`rjl11/GNSS-survey-pole`](https://github.com/rjl11/GNSS-survey-pole)
+49. [KF-GINS](https://github.com/i2Nav-WHU/KF-GINS)
+50. [INSLIB](https://github.com/jnz/INSLIB)
+51. [rtklibexplorer, GNSS/IMU fusion benchmark](https://rtklibexplorer.wordpress.com/2026/11/04/loosely-coupled-sensor-fusion-part-iii-benchmarking-gnss_imu-inslib-and-kf-gins/)
+52. [All-in-one MEMS-INS initialization, IEEE TIM 2026](https://doi.org/10.1109/tim.2026.3677987)
+53. [Tilt compensation limits, Remote Sensing 2024](https://doi.org/10.3390/rs16081327)
+54. [SparkFun forum, Torch and SW Maps instrument height](https://community.sparkfun.com/t/torch-altitude-sw-maps-instrument-height/64201)
+55. [SW Maps site and FAQ](https://aviyaantech.com/swmaps/)
+56. [Seeed Grove Base for XIAO](https://wiki.seeedstudio.com/Grove-Shield-for-Seeeduino-XIAO-embedded-battery-management-chip/)
+57. [Quectel LC29H DR&RTK application note 1.1](https://5ghub.us/wp-content/uploads/2024/07/Quectel_LC29HBACADAEA_DRRTK_Application_Note_V1.1.pdf)
