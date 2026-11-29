@@ -32,6 +32,7 @@ Read the relevant document in `docs/` before changing behavior, and update the d
 - `docs/troubleshooting.md` — SW Maps connection setup, serial diagnostics, validation, and limitations.
 - `docs/battery-power.md` — Grove Base battery supply, C3 charger and regulator plan, and safety checks.
 - `docs/development.md` — All build environments, serial ports, and host tests.
+- `docs/tilt-sensor.md` — Research only, not implemented: tilt sensor options, tilt message format for apps, and open decisions.
 - `TODO.md` — Open receiver work, such as LC29H(DA) GST firmware.
 
 ## Commands

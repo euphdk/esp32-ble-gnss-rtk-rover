@@ -66,3 +66,4 @@ The 128×64 OLED output is confirmed readable. Sustained throughput with the dis
 | [Battery power](docs/battery-power.md) | Grove Base battery supply, C3 charger and regulator plan, safety checks |
 | [Development](docs/development.md) | All build environments, serial ports, host tests |
 | [BLE protocol](docs/ble-protocol.md) | GATT UUIDs, packet format, buffering and retries |
+| [Tilt sensor (research, not implemented)](docs/tilt-sensor.md) | Sensor and receiver options, tilt message format for apps, open decisions |
