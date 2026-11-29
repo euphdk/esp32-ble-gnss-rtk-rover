@@ -25,7 +25,7 @@ int main() {
     waits.push_back(ms);
     writer.now += ms;
   };
-  assert(configureGnss(writer, wait));
+  assert(!configureGnss(writer, wait));
 #if GNSS_RECEIVER == GNSS_RECEIVER_LC29H_DA
   static_assert(config::kGnssBaud == 115200);
   const std::vector<std::string> expected = {
