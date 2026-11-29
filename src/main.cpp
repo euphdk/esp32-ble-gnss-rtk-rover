@@ -59,11 +59,13 @@ class ServerCallbacks final : public BLEServerCallbacks {
 
 class RtcmCallbacks final : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* characteristic) override {
-    const String value = characteristic->getValue();
+    // Read the stored value in place: getValue() copies it into a String, which can allocate.
+    // The BLE host task sets the value before this callback and is busy until it returns.
+    const size_t length = characteristic->getLength();
+    const uint8_t* data = characteristic->getData();
     portENTER_CRITICAL(&sharedMux);
-    if (value.length() > 0 &&
-        rtcmBuffer.enqueue(reinterpret_cast<const uint8_t*>(value.c_str()), value.length())) {
-      rtcmBytes += value.length();
+    if (length > 0 && rtcmBuffer.enqueue(data, length)) {
+      rtcmBytes += length;
       lastCorrectionMs = millis();
     }
     portEXIT_CRITICAL(&sharedMux);
