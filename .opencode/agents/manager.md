@@ -152,7 +152,7 @@ Shell permission rules match the command text. Tell subagents to run `gh issue v
    - the dated verification with commands and results;
    - the skipped checks with reasons;
    - each hardware check (board, receiver, OLED, SW Maps, NTRIP) as run, pending, or not applicable.
-4. Wait for CI in a background command. CI is the required check. It must pass on a PR head that contains the newest `origin/main`. Make sure that the CI log shows that the host tests and the environment builds ran.
+4. Wait for CI in a background command. CI is the required check. It must pass on a PR head that contains the newest `origin/main`. Make sure that the CI log shows that the host tests and the environment builds ran. CI does not run for a PR that changes only documentation (`**.md`, `docs/**`, `.opencode/**`). For such a PR, run `git diff --check` on the head instead.
 5. Check all conditions of Manager Merge Authority in `AGENTS.md`. Then run `gh pr ready <n>` and `gh pr merge <n> --merge`. Check that the PR is merged and the issue is closed. If a condition is not true, keep the PR open and report the blocker.
 6. Merge the new `origin/main` into the branches that are still open. Start the dependent sub-issues from the new `origin/main`.
 

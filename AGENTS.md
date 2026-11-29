@@ -180,7 +180,7 @@ Other agents must not merge a PR without explicit authorization.
 
 `@manager` merges a PR only when all of these conditions are true:
 
-- The PR head contains the newest `origin/main`, and the CI workflow passed on that head. The CI log shows that the host tests and the environment builds ran.
+- The PR head contains the newest `origin/main`, and the CI workflow passed on that head. The CI log shows that the host tests and the environment builds ran. CI does not run for a PR that changes only documentation (`**.md`, `docs/**`, `.opencode/**`). For such a PR, `git diff --check` must pass on that head instead.
 - The checks ran the tests that the change affects. A check that skipped or ignored these tests does not count.
 - Each hardware check in the acceptance criteria has a result from the user. A pending hardware check blocks the merge.
 - `@reviewer` approved the final change. A trivial change does not need a review.
