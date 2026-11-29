@@ -150,6 +150,7 @@ Wait for verification to finish before the final handoff. If a step is blocked, 
 8. Run focused tests, then `make test`, `make build`, and `git diff --check`.
    Build each other PlatformIO environment that the change affects with `make build ENV=<env>`.
    Report hardware checks as skipped or pending, not passed. Check the results against the issue's acceptance criteria.
+   CI runs `make test` again on the PR, and builds each environment in `platformio.ini`.
 9. Inspect the final diff. Stage only task files and leave unrelated user changes unchanged.
    Commit the changes. Use a one-line, lowercase Conventional Commit message without a scope.
    For example: `fix: keep gst accuracy fresh after ble reconnect`.
@@ -164,6 +165,7 @@ Wait for verification to finish before the final handoff. If a step is blocked, 
     If local checks do not give you that confidence, record the blocker on the issue and wait to open the PR.
     Use the PR template. Include the issue link, a short change summary, verification results, and any verification limits.
     Verify the PR base, head, and draft status. Report its URL.
+    The CI workflow (`.github/workflows/ci.yml`) is the required check on the PR.
 12. Mark the PR ready with `gh pr ready <number>` only after required checks pass and the final diff review is complete.
     If a required check fails or is blocked, keep the PR in draft and report the blocker.
 13. Verify the PR base, head, file list, and ready status.
@@ -177,7 +179,7 @@ Other agents must not merge a PR without explicit authorization.
 
 `@manager` merges a PR only when all of these conditions are true:
 
-- The PR head contains the newest `origin/main`, and the required checks passed on that head. If the repository has no CI, `make test`, `make build`, and the builds of other affected environments passed locally on that head.
+- The PR head contains the newest `origin/main`, and the CI workflow passed on that head. The CI log shows that the host tests and the environment builds ran.
 - The checks ran the tests that the change affects. A check that skipped or ignored these tests does not count.
 - Each hardware check in the acceptance criteria has a result from the user. A pending hardware check blocks the merge.
 - `@reviewer` approved the final change. A trivial change does not need a review.
