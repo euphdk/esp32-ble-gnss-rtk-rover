@@ -17,6 +17,7 @@ defaults:
   run:
     shell: bash # Adds pipefail to the default -e.
 
+# Each checkout uses the pull request head, not the merge commit that GitHub makes for the event.
 jobs:
   host-tests:
     name: Host tests
@@ -24,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - run: make test
 
@@ -35,10 +37,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install platformio==6.2.0
       - id: list
         run: |
-          envs=$(sed -n 's/^\[env:\([^]]*\)\].*/\1/p' platformio.ini | jq -Rnc '[inputs]')
+          envs=$(pio project config --json-output | jq -c '[.[][0] | select(startswith("env:")) | ltrimstr("env:")]')
           test "$envs" != "[]"
           echo "envs=$envs" | tee -a "$GITHUB_OUTPUT"
 
@@ -53,6 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
