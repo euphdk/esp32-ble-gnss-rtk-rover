@@ -209,7 +209,7 @@ Do not ask for a separate cleanup request.
 
 - Each independent task must have its own worktree and branch. Worktrees isolate files and indexes, but share Git references.
 - Never switch, reset, stash, clean, or delete another agent's worktree or branch.
-- Do not share build output directories, temporary files, or test binaries between tasks. `test/host/run.sh` writes its binaries to `${TMPDIR:-/tmp}`, so set `TMPDIR` to a task directory in the scratchpad when tasks run `make test` at the same time.
+- Do not share build output directories, temporary files, or test binaries between tasks.
 - Only one task can upload to or monitor a board at a time. Do not use a serial port that another task uses.
 - Check for an existing issue assignment or task PR before starting duplicate work. Coordinate overlapping tasks before editing.
 - Keep the task worktree for review until cleanup is authorized. The user's `merged` message, or a merge by `@manager`, authorizes the post-merge cleanup above.
