@@ -204,6 +204,7 @@ void loop() {
     if (millis() - lastNmeaNotifyMs < 5) return false;
     // A disconnect or a new MTU report can make this chunk larger than the live MTU allows.
     // NimBLE would truncate it, so keep it in the batch for the next loop pass.
+    // Known gap: a non-compliant second MTU exchange between this check and notify() is not caught.
     portENTER_CRITICAL(&sharedMux);
     const uint16_t liveMtu = peerAttMtu;
     portEXIT_CRITICAL(&sharedMux);

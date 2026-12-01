@@ -72,7 +72,8 @@ Additional fields show:
 Samples are partial data, not necessarily complete sentences. The console does not echo the full UART stream.
 
 `[ble tx] errors` counts rejection callbacks, including attempts before subscription. `last_code` shows the latest rejection code.
-On the ESP32-C3 NimBLE stack, code `6` means transmit-buffer exhaustion. Rejected chunks remain buffered for retry.
+On the NimBLE stack, code `6` is `BLE_HS_ENOMEM`: the host had no memory for the packet. Transmit-buffer exhaustion is a possible cause.
+Rejected chunks remain buffered for retry.
 `[ble buffers]` shows free NimBLE packet buffers and free heap to help diagnose stalls.
 
 - If `gnss_rx_bytes` stays zero, check receiver power, shared ground, and receiver TX to GNSS RX wiring.
@@ -152,7 +153,8 @@ For a comparison, do steps 1–5 again with the firmware before the MTU change.
 If updates stop, repeat the capture with a serial monitor open.
 Record the `errors` and `last_code` values from the `[ble tx]` line.
 Record the `free` and `heap` values from the `[ble buffers]` line.
-On NimBLE, `last_code=6` means transmit-buffer exhaustion.
+On NimBLE, `last_code=6` is `BLE_HS_ENOMEM`. The NimBLE host had no memory for the packet.
+A possible cause is that the transmit buffers ran out. The code alone does not prove this cause.
 
 ### Monitor-closed regression check
 

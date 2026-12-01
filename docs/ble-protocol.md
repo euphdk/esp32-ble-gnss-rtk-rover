@@ -37,8 +37,13 @@ The NimBLE host task reports the negotiated MTU after the exchange. The main loo
 A disconnect sets the MTU back to 23 bytes. A smaller MTU report also decreases the chunk size.
 Before each notification, the bridge compares the chunk with the current MTU.
 If the chunk is too long, the bridge does not send it, because NimBLE would truncate it.
+This check prevents truncation after a disconnect or a smaller MTU report, with the limit below.
 The bridge then sends the waiting bytes in order, in chunks of the new size.
 It reads no UART bytes until less than one chunk of bytes waits.
+
+Known limit: the check and the send are not one atomic operation.
+A peer can send a second, smaller MTU exchange between the check and the send. NimBLE then truncates the chunk, and these bytes are lost.
+The Bluetooth Core Specification allows only one MTU exchange for each connection (Vol 3, Part F, 3.4.2). Thus, only a non-compliant peer can cause this loss.
 
 Full chunks send with at least five milliseconds between notification attempts.
 After each UART drain, a partial chunk sends if at least 20 ms have elapsed since the previous notification attempt.

@@ -218,9 +218,10 @@ void testPacedLoopAfterPayloadDecrease() {
   assert(notifier.output == uart);
 }
 
-// Regression: a chunk that the batch filled before an MTU decrease is too long for the live MTU.
-// The sender rejects it, and the batch sends the same bytes in order at the smaller size.
-void testOversizeChunkAfterMtuDecrease() {
+// Checks the batch when the sender rejects an oversize chunk after an MTU decrease: the batch
+// keeps the chunk and sends the same bytes in order at the smaller size after setAttMtu().
+// FakeNotifier models the live-MTU guard in notifyNmea(). That guard in main.cpp has no host test.
+void testBatchKeepsRejectedOversizeChunk() {
   const std::string stream = patternStream(182 + 50);
   BleUartBatch batch;
   FakeNotifier notifier;
@@ -331,7 +332,7 @@ int main() {
   testRejectedChunkAtNegotiatedMtu();
   testPayloadChangeWithPendingBytes();
   testPacedLoopAfterPayloadDecrease();
-  testOversizeChunkAfterMtuDecrease();
+  testBatchKeepsRejectedOversizeChunk();
 
   const uint8_t binary[] = {0xd3, 0x00, 0x13, 0x00, 0xff, 0x80};
   ShortWriter writer;
