@@ -72,7 +72,8 @@ Additional fields show:
 Samples are partial data, not necessarily complete sentences. The console does not echo the full UART stream.
 
 `[ble tx] errors` counts rejection callbacks, including attempts before subscription. `last_code` shows the latest rejection code.
-On the ESP32-C3 NimBLE stack, code `6` means transmit-buffer exhaustion. Rejected chunks remain buffered for retry.
+On the NimBLE stack, code `6` is `BLE_HS_ENOMEM`: the host had no memory for the packet. Transmit-buffer exhaustion is a possible cause.
+Rejected chunks remain buffered for retry.
 `[ble buffers]` shows free NimBLE packet buffers and free heap to help diagnose stalls.
 
 - If `gnss_rx_bytes` stays zero, check receiver power, shared ground, and receiver TX to GNSS RX wiring.
@@ -125,6 +126,44 @@ The earlier prototype documentation described all receiver hardware as unverifie
 The user confirmed clean, readable output with the 128×64 SSD1306 attached after correcting the framebuffer dimensions.
 Remaining hardware checks include long-duration reliability and sustained BLE throughput with the OLED attached.
 The ESP32-S3 build remains unverified against the receiver hardware.
+
+The notification size now follows the negotiated ATT MTU. See the [notification stream](ble-protocol.md#notification-stream).
+The validation results above used 20-byte notifications.
+Host tests and all target builds pass for the MTU change.
+A direct Mac BLE capture with the XIAO ESP32-C6 and the LC29H(DA) negotiated an MTU of 256 bytes. Each capture had 61 epochs in 60 seconds, without NTRIP corrections:
+
+| Firmware | Notifications | Largest notification | GGA-to-GST delay | Delay more than UART time | Invalid checksums |
+| --- | --- | --- | --- | --- | --- |
+| Before the MTU change | 2569 | 20 bytes | 150–268 ms, median 238 ms | 204 ms maximum | 0 |
+| After the MTU change | 263 | 244 bytes | 4–94 ms, median 61 ms | 28 ms maximum | 0 |
+
+The UART time from the end of GGA to the end of GST was 54–67 ms in these captures.
+The check with NTRIP corrections, the SW Maps check, and the Trioptra Field check are pending.
+
+### Negotiated MTU check
+
+Use the XIAO ESP32-C6 with the LC29H(DA) (`xiao-esp32-c6-lc29h-da-oled`) for this check.
+
+1. Upload the firmware.
+2. Close all serial monitors.
+3. Capture the BLE notifications on the phone or on a Mac.
+4. Record the negotiated MTU. Step 6 applies only to an MTU of 185 bytes or more.
+5. For each epoch, measure the delay from the start of GGA to the end of GST.
+6. Make sure that the delay is at most the UART transfer time of the same bytes plus 30 ms.
+7. Enable NTRIP corrections and capture for at least 60 seconds.
+8. Make sure that the capture has zero invalid NMEA checksums.
+9. Make sure that SW Maps on iOS shows position, time, and accuracy for at least one minute.
+10. Make sure that Trioptra Field shows the same H/V values as the OLED.
+
+The UART transfer time is the number of bytes from the start of GGA to the end of GST × 10 bits ÷ 115200 baud.
+For one LC29H(DA) epoch, this is approximately 140–155 ms.
+For a comparison, do steps 1–5 again with the firmware before the MTU change.
+
+If updates stop, repeat the capture with a serial monitor open.
+Record the `errors` and `last_code` values from the `[ble tx]` line.
+Record the `free` and `heap` values from the `[ble buffers]` line.
+On NimBLE, `last_code=6` is `BLE_HS_ENOMEM`. The NimBLE host had no memory for the packet.
+A possible cause is that the transmit buffers ran out. The code alone does not prove this cause.
 
 ### Monitor-closed regression check
 
