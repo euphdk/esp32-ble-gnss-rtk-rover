@@ -126,6 +126,30 @@ The user confirmed clean, readable output with the 128×64 SSD1306 attached afte
 Remaining hardware checks include long-duration reliability and sustained BLE throughput with the OLED attached.
 The ESP32-S3 build remains unverified against the receiver hardware.
 
+The notification size now follows the negotiated ATT MTU. See the [notification stream](ble-protocol.md#notification-stream).
+The validation results above used 20-byte notifications.
+Host tests and all target builds pass for the MTU change. The hardware checks for it are pending.
+
+### Negotiated MTU check
+
+Use the XIAO ESP32-C6 with the LC29H(DA) (`xiao-esp32-c6-lc29h-da-oled`) for this check.
+
+1. Upload the firmware and close all serial monitors.
+2. Capture the BLE notifications on the phone or on a Mac.
+3. Record the negotiated MTU. Step 5 applies only to an MTU of 185 bytes or more.
+4. For each epoch, measure the delay from the start of GGA to the end of GST.
+5. Make sure that the delay is at most the UART transfer time of the same bytes plus 30 ms.
+6. Enable NTRIP corrections and capture for at least 60 seconds.
+7. Make sure that the capture has zero invalid NMEA checksums.
+8. Make sure that SW Maps on iOS shows position, time, and accuracy for at least one minute.
+9. Make sure that Trioptra Field shows the same H/V values as the OLED.
+
+The UART transfer time is the number of bytes from the start of GGA to the end of GST × 10 bits ÷ 115200 baud.
+For one LC29H(DA) epoch, this is approximately 140–155 ms.
+For a comparison, do steps 1–4 again with the firmware before the MTU change.
+If updates stop, repeat the capture with a serial monitor open.
+Record the `[ble tx] errors` code and the `[ble buffers]` values.
+
 ### Monitor-closed regression check
 
 1. Upload the C3 firmware and close all serial monitors.
