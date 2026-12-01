@@ -129,7 +129,16 @@ The ESP32-S3 build remains unverified against the receiver hardware.
 
 The notification size now follows the negotiated ATT MTU. See the [notification stream](ble-protocol.md#notification-stream).
 The validation results above used 20-byte notifications.
-Host tests and all target builds pass for the MTU change. The hardware checks for it are pending.
+Host tests and all target builds pass for the MTU change.
+A direct Mac BLE capture with the XIAO ESP32-C6 and the LC29H(DA) negotiated an MTU of 256 bytes. Each capture had 61 epochs in 60 seconds, without NTRIP corrections:
+
+| Firmware | Notifications | Largest notification | GGA-to-GST delay | Delay more than UART time | Invalid checksums |
+| --- | --- | --- | --- | --- | --- |
+| Before the MTU change | 2569 | 20 bytes | 150–268 ms, median 238 ms | 204 ms maximum | 0 |
+| After the MTU change | 263 | 244 bytes | 4–94 ms, median 61 ms | 28 ms maximum | 0 |
+
+The UART time from the end of GGA to the end of GST was 54–67 ms in these captures.
+The check with NTRIP corrections, the SW Maps check, and the Trioptra Field check are pending.
 
 ### Negotiated MTU check
 
