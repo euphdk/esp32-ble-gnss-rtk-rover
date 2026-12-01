@@ -10,26 +10,32 @@ class BleUartBatch {
   // The ATT MTU is 23 bytes until the central negotiates a larger value.
   static constexpr uint16_t kDefaultAttMtu = 23;
   static constexpr size_t kDefaultPayloadSize = kDefaultAttMtu - 3;
-  // 244 bytes, the 3-byte ATT header, and the 4-byte L2CAP header fill one
-  // 251-byte LE data PDU (Data Length Extension) and one 255-byte NimBLE ACL buffer.
+  // 244 bytes, the 3-byte ATT header, and the 4-byte L2CAP header fit one 255-byte NimBLE ACL
+  // buffer. They fill one 251-byte LE data PDU when the link negotiates Data Length Extension.
   static constexpr size_t kMaxPayloadSize = 244;
 
-  // Clamps the notification payload to [kDefaultPayloadSize, kMaxPayloadSize].
-  // Pending bytes stay in the batch. flush() sends them in order at the new size.
-  void setAttMtu(uint16_t mtu) {
+  // Returns the notification payload for an ATT MTU, clamped to [kDefaultPayloadSize, kMaxPayloadSize].
+  static size_t payloadSizeForMtu(uint16_t mtu) {
     const size_t payload = mtu > 3 ? mtu - 3U : 0;
-    if (payload < kDefaultPayloadSize) {
-      payloadSize_ = kDefaultPayloadSize;
-    } else if (payload > kMaxPayloadSize) {
-      payloadSize_ = kMaxPayloadSize;
-    } else {
-      payloadSize_ = payload;
-    }
+    if (payload < kDefaultPayloadSize) return kDefaultPayloadSize;
+    if (payload > kMaxPayloadSize) return kMaxPayloadSize;
+    return payload;
+  }
+
+  // Pending bytes stay in the batch. flush() sends them in order at the new size.
+  void setAttMtu(uint16_t mtu) { payloadSize_ = payloadSizeForMtu(mtu); }
+
+  // Returns true when the batch can take one more byte. A full batch tries one flush first.
+  // After a payload decrease, the batch can stay full after a successful flush.
+  template <typename Sender>
+  bool readyForByte(Sender& send) {
+    if (!full()) return true;
+    return flush(send) && !full();
   }
 
   template <typename Sender>
   bool append(uint8_t byte, Sender& send) {
-    if (full() && !flush(send)) return false;
+    if (!readyForByte(send)) return false;
     bytes_[size_++] = byte;
     if (full()) flush(send);
     return true;

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "ble_uart.h"
@@ -23,22 +24,49 @@ struct ShortWriter {
   }
 };
 
-// Fake BLE notifier for one connected peer. NimBLE truncates a notification that is longer
-// than the ATT MTU minus 3 bytes, so a longer chunk fails the test. Like the real stack,
-// the fake can reject a notification.
+// Fake BLE notifier for one connected peer with a live ATT MTU (23..517).
+// Like notifyNmea() in main.cpp, it rejects a chunk that is longer than the live MTU minus 3 bytes.
+// Like the real stack, it can also reject any notification.
 struct FakeNotifier {
   size_t attMtu = BleUartBatch::kDefaultAttMtu;
   bool accept = true;
   std::string output;
   std::vector<size_t> sizes;
   bool operator()(const uint8_t* data, size_t length) {
-    assert(length > 0 && length + 3 <= attMtu);
-    if (!accept) return false;
+    assert(length > 0);
+    if (length + 3 > attMtu || !accept) return false;
     output.append(reinterpret_cast<const char*>(data), length);
     sizes.push_back(length);
     return true;
   }
 };
+
+// Fake for notifyNmea() with its clock: at most one accepted attempt each 5 ms,
+// and the live-MTU check.
+struct PacedNotifier {
+  size_t attMtu = BleUartBatch::kDefaultAttMtu;
+  uint32_t nowMs = 100;
+  uint32_t lastNotifyMs = 0;
+  std::string output;
+  bool operator()(const uint8_t* data, size_t length) {
+    assert(length > 0);
+    if (nowMs - lastNotifyMs < 5 || length + 3 > attMtu) return false;
+    lastNotifyMs = nowMs;
+    output.append(reinterpret_cast<const char*>(data), length);
+    return true;
+  }
+};
+
+// One loop() pass from main.cpp: apply the MTU, read UART bytes behind the readyForByte() guard,
+// ignore the append() result, and flush a partial batch after 20 ms.
+void loopPass(BleUartBatch& batch, PacedNotifier& notifier, const std::string& uart, size_t& next) {
+  batch.setAttMtu(static_cast<uint16_t>(notifier.attMtu));
+  while (next < uart.size()) {
+    if (!batch.readyForByte(notifier)) break;
+    batch.append(static_cast<uint8_t>(uart[next++]), notifier);
+  }
+  if (notifier.nowMs - notifier.lastNotifyMs >= 20) batch.flush(notifier);
+}
 
 std::string patternStream(size_t length) {
   std::string stream;
@@ -46,11 +74,11 @@ std::string patternStream(size_t length) {
   return stream;
 }
 
-size_t payloadSizeForMtu(uint16_t mtu) {
+size_t firstNotificationSize(uint16_t mtu) {
   BleUartBatch batch;
   batch.setAttMtu(mtu);
   FakeNotifier notifier;
-  notifier.attMtu = 600;
+  notifier.attMtu = 517;
   const std::string stream = patternStream(BleUartBatch::kMaxPayloadSize + 1);
   for (char byte : stream) batch.append(static_cast<uint8_t>(byte), notifier);
   assert(!notifier.sizes.empty());
@@ -81,16 +109,17 @@ void testNegotiatedMtu() {
   assert(defaultNotifier.sizes.size() == epoch.size() / BleUartBatch::kDefaultPayloadSize);
   for (size_t size : defaultNotifier.sizes) assert(size == BleUartBatch::kDefaultPayloadSize);
 
-  assert(payloadSizeForMtu(0) == BleUartBatch::kDefaultPayloadSize);
-  assert(payloadSizeForMtu(3) == BleUartBatch::kDefaultPayloadSize);
-  assert(payloadSizeForMtu(22) == BleUartBatch::kDefaultPayloadSize);
-  assert(payloadSizeForMtu(23) == BleUartBatch::kDefaultPayloadSize);
-  assert(payloadSizeForMtu(24) == 21);
-  assert(payloadSizeForMtu(185) == 182);
-  assert(payloadSizeForMtu(247) == BleUartBatch::kMaxPayloadSize);
-  assert(payloadSizeForMtu(256) == BleUartBatch::kMaxPayloadSize);
-  assert(payloadSizeForMtu(517) == BleUartBatch::kMaxPayloadSize);
-  assert(payloadSizeForMtu(UINT16_MAX) == BleUartBatch::kMaxPayloadSize);
+  // The batch and notifyNmea() in main.cpp use the same clamp for a reported MTU.
+  const std::vector<std::pair<uint16_t, size_t>> clamps = {
+      {0, BleUartBatch::kDefaultPayloadSize},   {3, BleUartBatch::kDefaultPayloadSize},
+      {22, BleUartBatch::kDefaultPayloadSize},  {23, BleUartBatch::kDefaultPayloadSize},
+      {24, 21},                                 {185, 182},
+      {247, BleUartBatch::kMaxPayloadSize},     {256, BleUartBatch::kMaxPayloadSize},
+      {517, BleUartBatch::kMaxPayloadSize},     {UINT16_MAX, BleUartBatch::kMaxPayloadSize}};
+  for (const auto& clamp : clamps) {
+    assert(BleUartBatch::payloadSizeForMtu(clamp.first) == clamp.second);
+    assert(firstNotificationSize(clamp.first) == clamp.second);
+  }
 }
 
 void testRejectedChunkAtNegotiatedMtu() {
@@ -156,6 +185,68 @@ void testPayloadChangeWithPendingBytes() {
   for (size_t i = 1; i < notifier.sizes.size(); ++i) {
     assert(notifier.sizes[i] <= BleUartBatch::kDefaultPayloadSize);
   }
+}
+
+// Regression: after a payload decrease, a successful flush can leave the batch full.
+// The loop must not read a UART byte then, because the next send is inside the 5 ms pacing window.
+void testPacedLoopAfterPayloadDecrease() {
+  const std::string uart = patternStream(400);
+  size_t next = 0;
+  BleUartBatch batch;
+  PacedNotifier notifier;
+  notifier.attMtu = 185;
+
+  // One 182-byte chunk sends. The pacing rejects the next one, so 182 bytes wait.
+  loopPass(batch, notifier, uart, next);
+  assert(notifier.output == uart.substr(0, 182));
+  assert(next == 364);
+  assert(batch.full());
+
+  // The MTU decreases with more than one payload of bytes pending.
+  notifier.attMtu = BleUartBatch::kDefaultAttMtu;
+  notifier.nowMs += 5;
+  batch.setAttMtu(BleUartBatch::kDefaultAttMtu);
+  assert(batch.flush(notifier));
+  assert(batch.full());
+
+  // Run loop() once each millisecond. 400 bytes need less than 100 ms at 20 bytes each 5 ms.
+  for (int pass = 0; pass < 1000; ++pass) {
+    ++notifier.nowMs;
+    loopPass(batch, notifier, uart, next);
+  }
+  assert(next == uart.size());
+  assert(notifier.output == uart);
+}
+
+// Regression: a chunk that the batch filled before an MTU decrease is too long for the live MTU.
+// The sender rejects it, and the batch sends the same bytes in order at the smaller size.
+void testOversizeChunkAfterMtuDecrease() {
+  const std::string stream = patternStream(182 + 50);
+  BleUartBatch batch;
+  FakeNotifier notifier;
+  notifier.attMtu = 185;
+  batch.setAttMtu(185);
+  notifier.accept = false;
+  for (size_t i = 0; i < 182; ++i) assert(batch.append(static_cast<uint8_t>(stream[i]), notifier));
+  assert(batch.full());
+
+  // The live MTU is 23 before the batch gets the new value.
+  notifier.attMtu = BleUartBatch::kDefaultAttMtu;
+  notifier.accept = true;
+  assert(!batch.flush(notifier));
+  assert(!batch.append(static_cast<uint8_t>(stream[182]), notifier));
+  assert(notifier.output.empty());
+
+  batch.setAttMtu(BleUartBatch::kDefaultAttMtu);
+  // While more than one payload waits, append() refuses bytes. The loop flushes first.
+  assert(!batch.append(static_cast<uint8_t>(stream[182]), notifier));
+  while (batch.full()) assert(batch.flush(notifier));
+  for (size_t i = 182; i < stream.size(); ++i) {
+    assert(batch.append(static_cast<uint8_t>(stream[i]), notifier));
+  }
+  assert(batch.flush(notifier));
+  assert(notifier.output == stream);
+  for (size_t size : notifier.sizes) assert(size <= BleUartBatch::kDefaultPayloadSize);
 }
 
 int main() {
@@ -239,6 +330,8 @@ int main() {
   testNegotiatedMtu();
   testRejectedChunkAtNegotiatedMtu();
   testPayloadChangeWithPendingBytes();
+  testPacedLoopAfterPayloadDecrease();
+  testOversizeChunkAfterMtuDecrease();
 
   const uint8_t binary[] = {0xd3, 0x00, 0x13, 0x00, 0xff, 0x80};
   ShortWriter writer;

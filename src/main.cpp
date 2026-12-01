@@ -137,10 +137,8 @@ void publishStatus() {
                   status, stats.sentences, gnssBytes, bleNmeaNotifyCalls);
     Serial.printf("[ble tx] errors=%lu,last_code=%lu\n", bleNotifyErrors,
                   static_cast<unsigned long>(lastBleNotifyError));
-#if defined(CONFIG_NIMBLE_ENABLED)
     Serial.printf("[ble buffers] free=%d,heap=%lu\n", os_msys_num_free(),
                   static_cast<unsigned long>(ESP.getFreeHeap()));
-#endif
     if (gnssBytes == 0) {
       Serial.printf("[gnss] No UART bytes received. Check power, GND, TX1 -> GPIO%d, and baud rate.\n",
                     config::kGnssRxPin);
@@ -204,6 +202,12 @@ void setup() {
 void loop() {
   auto notifyNmea = [](const uint8_t* data, size_t length) {
     if (millis() - lastNmeaNotifyMs < 5) return false;
+    // A disconnect or a new MTU report can make this chunk larger than the live MTU allows.
+    // NimBLE would truncate it, so keep it in the batch for the next loop pass.
+    portENTER_CRITICAL(&sharedMux);
+    const uint16_t liveMtu = peerAttMtu;
+    portEXIT_CRITICAL(&sharedMux);
+    if (length > BleUartBatch::payloadSizeForMtu(liveMtu)) return false;
     lastNotifyAccepted = false;
     txCharacteristic->setValue(data, length);
     txCharacteristic->notify();
@@ -220,8 +224,8 @@ void loop() {
   nmeaBatch.setAttMtu(attMtu);
   if (chunkLength > 0) gnss.write(chunk, chunkLength);
   while (gnss.available() > 0) {
-    if (nmeaBatch.full() &&
-        (millis() - lastNmeaNotifyMs < 5 || !nmeaBatch.flush(notifyNmea))) break;
+    // notifyNmea() applies the 5 ms pacing. Read a byte only when the batch can store it.
+    if (!nmeaBatch.readyForByte(notifyNmea)) break;
     const int value = gnss.read();
     if (value >= 0) {
       char byte = static_cast<char>(value);

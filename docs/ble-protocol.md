@@ -29,10 +29,16 @@ The NimBLE stack offers an MTU of 256 bytes (`CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU
 iOS usually negotiates 185 bytes or more.
 
 The firmware limits a chunk to 20–244 bytes.
-A 244-byte chunk with its ATT and L2CAP headers fills one 251-byte LE data packet and one NimBLE ACL buffer.
+A 244-byte chunk with its ATT and L2CAP headers fits in one NimBLE ACL buffer.
+It fills one 251-byte LE data packet only when the link negotiates LE Data Length Extension.
+Without it, the link layer sends the chunk in more than one packet.
 The NimBLE host task reports the negotiated MTU after the exchange. The main loop then uses the new chunk size.
-A disconnect sets the MTU back to 23 bytes.
-If the chunk size decreases while bytes wait, the bridge sends the waiting bytes in order, in chunks of the new size.
+
+A disconnect sets the MTU back to 23 bytes. A smaller MTU report also decreases the chunk size.
+Before each notification, the bridge compares the chunk with the current MTU.
+If the chunk is too long, the bridge does not send it, because NimBLE would truncate it.
+The bridge then sends the waiting bytes in order, in chunks of the new size.
+It reads no UART bytes until less than one chunk of bytes waits.
 
 Full chunks send with at least five milliseconds between notification attempts.
 After each UART drain, a partial chunk sends if at least 20 ms have elapsed since the previous notification attempt.
