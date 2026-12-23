@@ -130,7 +130,9 @@ Remaining hardware checks include long-duration reliability and sustained BLE th
 The ESP32-S3 build remains unverified against the receiver hardware.
 On the ESP32-C3 with a built-in 72×40 OLED, the firmware starts, and the user confirmed the startup screen.
 With an LC29H(DA) (`LC29HDANR11A05S_RSA`) on GPIO20 and GPIO21, the receiver accepted the GST command and sent 17 sentences each second, with zero checksum errors.
-The receiver had no position in this check. The checks with a position, a BLE connection, and SW Maps are pending for this board.
+The receiver had no position in this check.
+In a later check with NTRIP corrections from SW Maps, the user confirmed the OLED output and the SW Maps data.
+A 20-second serial capture during that check showed RTK FIX (`fix=4`), approximately 2.5 KB of corrections each second, and zero checksum errors since startup (342 seconds).
 
 The notification size now follows the negotiated ATT MTU. See the [notification stream](ble-protocol.md#notification-stream).
 The validation results above used 20-byte notifications.
