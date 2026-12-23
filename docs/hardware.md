@@ -4,7 +4,7 @@
 
 The default target is the XIAO ESP32-C6 with an LC29H(DA) receiver and a [128×64 I2C OLED](display.md).
 It uses the Seeed Studio Grove Base for XIAO with embedded battery management.
-The project also supports an ESP32-C3 SuperMini, an ESP32-S3 N16R8, and a u-blox ZED-F9P.
+The project also supports an ESP32-C3 SuperMini, an [ESP32-C3 board with a built-in 0.42-inch OLED](#esp32-c3-with-built-in-042-inch-oled), an ESP32-S3 N16R8, and a u-blox ZED-F9P.
 All targets use BLE, without Bluetooth Classic. USB serial carries diagnostic output.
 
 ## Receiver boards
@@ -66,6 +66,37 @@ The [development guide](development.md) lists the other C6 profiles. Hardware op
 
 Sources: [XIAO C6 pin map](https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/#pin-map)
 and [Grove Base documentation and schematics](https://wiki.seeedstudio.com/Grove-Shield-for-Seeeduino-XIAO-embedded-battery-management-chip/).
+
+### ESP32-C3 with built-in 0.42-inch OLED
+
+Use `esp32-c3-042-lc29h-da-oled` for this board and the LC29H(DA).
+The board is 24.8 × 20.45 mm, with a USB-C connector, 4 MB flash, a 72×40 OLED, and `BO0` and `RST` buttons.
+
+| Board label | ESP32-C3 GPIO | Connection |
+| --- | --- | --- |
+| `V3` | — | LC29H carrier `V` (3.3 V) |
+| `GD` | — | Receiver ground |
+| `RX` | GPIO20 | Receiver TX |
+| `TX` | GPIO21 | Receiver command/RTCM RX |
+| `5` | GPIO5 | Built-in OLED SDA. Do not connect. |
+| `6` | GPIO6 | Built-in OLED SCL. Do not connect. |
+
+The OLED needs no wiring.
+The seller's pinout shows `I2C SDA` at GPIO8 and `I2C SCL` at GPIO9. These are the default Arduino I2C pins, not the OLED pins.
+GPIO8 also controls the blue LED, and GPIO9 is the BOOT button.
+
+The GNSS pins are different from the C3 SuperMini pins (GPIO4 and GPIO5), because the OLED uses GPIO5.
+GPIO20 and GPIO21 are also the pins of the ESP32-C3 UART0. The ESP32-C3 boot ROM can send its boot messages on GPIO21 to the receiver.
+The XIAO ESP32-C6 target also uses the UART0 pins of its chip for the receiver.
+The firmware console uses USB, not UART0.
+
+The current rating of the board's 3.3 V regulator is not known.
+Check it against the total load of the ESP32-C3, OLED, receiver, and antenna before you supply the receiver from `V3`.
+Upload, the OLED output, the receiver UART in both directions, and RTK FIX with SW Maps corrections are confirmed on this board.
+See the [validation status](troubleshooting.md#validation-status).
+
+Sources: the seller's pinout and parameters, and the
+[Zephyr board definition for an equivalent board](https://docs.zephyrproject.org/latest/boards/01space/esp32c3_042_oled/doc/index.html) for the OLED pins.
 
 ### LC29H(DA)
 

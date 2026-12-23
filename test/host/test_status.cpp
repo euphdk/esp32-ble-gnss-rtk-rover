@@ -52,6 +52,20 @@ int main() {
   assert(strcmp(fixStatusLabel(true, 100, 101, 1, true), "GNSS") == 0);
   assert(strcmp(fixStatusLabel(true, 100, 5100, 4, true), "GGA STALE") == 0);
   assert(strcmp(fixStatusLabel(false, 0, 0, 4, true), "NO GGA") == 0);
+
+  // The 72-pixel panel: 12 pixels for each double-size character, 6 for each small one.
+  const char* compactLabels[][2] = {
+      {"NO GGA", "NO GGA"}, {"GGA STALE", "STALE"}, {"NO FIX", "NO FIX"},
+      {"GNSS", "GNSS"}, {"DGPS", "DGPS"}, {"RTK FIX", "FIX"},
+      {"RTK FIX (!)", "FIX (!)"}, {"RTK FLOAT", "FLOAT"}, {"OTHER FIX", "OTHER"}};
+  for (const auto& label : compactLabels) {
+    const char* compact = compactFixLabel(label[0]);
+    assert(strcmp(compact, label[1]) == 0);
+    const char* warning = strstr(compact, " (!)");
+    const size_t small = warning == nullptr ? 0 : strlen(warning);
+    assert((strlen(compact) - small) * 12 + small * 6 <= 72);
+  }
+
   assert(!correctionDataStale(0, 9999, 10000));
   assert(correctionDataStale(0, 10000, 10000));
   assert(!correctionDataStale(100, 10099, 10000));
@@ -187,4 +201,8 @@ int main() {
   assert(strcmp(utcTimeLabel(true, 100, 5100, stats.utcDateTime), "TIME N/A") == 0);
   assert(strcmp(utcTimeLabel(true, UINT32_MAX - 999, 3999, stats.utcDateTime), stats.utcDateTime) == 0);
   assert(strcmp(utcTimeLabel(true, UINT32_MAX - 999, 4000, stats.utcDateTime), "TIME N/A") == 0);
+
+  assert(strcmp(compactTimeLabel(stats.utcDateTime), "00:00:00Z") == 0);
+  assert(strcmp(compactTimeLabel("2026/11/04 17:02:03Z"), "17:02:03Z") == 0);
+  assert(strcmp(compactTimeLabel("TIME N/A"), "TIME N/A") == 0);
 }

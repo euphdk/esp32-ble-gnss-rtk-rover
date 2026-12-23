@@ -1,4 +1,4 @@
-# 128×64 I2C OLED
+# I2C OLED
 
 [Back to README](../README.md)
 
@@ -12,12 +12,16 @@ make build ENV=esp32-c3-oled
 make build ENV=esp32-s3-oled
 make build ENV=xiao-esp32-c6-lc29h-da-oled
 make build ENV=xiao-esp32-c6-oled
+make build ENV=esp32-c3-042-lc29h-da-oled
 ```
 
 Use the same environment for upload and monitor. These environments add the Adafruit SSD1306 and GFX libraries.
-The firmware uses a 128×64 SSD1306 at I2C address `0x3C`, internal charge pump, and no separate reset wire.
-It uses the library's default controller initialization and column/page addressing, without a module-specific offset.
-Panels with other dimensions or controllers, such as SH1106, are not covered by this configuration.
+`esp32-c3-042-lc29h-da-oled` uses the [built-in 72×40 panel](#built-in-7240-panel). All other OLED environments use a 128×64 panel.
+
+The 128×64 environments use an SSD1306 at I2C address `0x3C`, internal charge pump, and no separate reset wire.
+They use the library's default controller initialization and column/page addressing, without a module-specific offset.
+The 128×64 configuration does not cover panels with other dimensions or controllers, such as SH1106.
+`OLED_PANEL` in `platformio.ini` selects the panel. An unsupported value stops the compilation.
 
 ## Wiring
 
@@ -39,9 +43,44 @@ For the XIAO ESP32-C6, use the Grove Base's labeled I2C port.
 Connect SCL to D5/GPIO23, SDA to D4/GPIO22, VCC to the port's 3.3 V supply, and GND to ground.
 See the [Grove contact table](hardware.md#xiao-esp32-c6-with-grove-base) before making a cable.
 
+## Built-in 72×40 panel
+
+The [ESP32-C3 board with a 0.42-inch OLED](hardware.md#esp32-c3-with-built-in-042-inch-oled) connects its panel to GPIO5 (SDA) and GPIO6 (SCL), at address `0x3C`.
+The panel uses columns 28–99 and pages 0–4 of the controller memory.
+The Adafruit library does not support this panel size: it sends each frame from column 0 and uses a different COM pin configuration.
+Thus, the firmware uses the library to draw, then sends its own commands and frames. See `include/oled_panel.h`.
+The offset and the command values come from the [U8g2 driver for this panel](https://github.com/olikraus/u8g2/blob/master/csrc/u8x8_d_ssd1306_72x40.c).
+
+The panel has space for four rows:
+
+| Row | Contents |
+| --- | --- |
+| 1 | Fix label in double-size text |
+| 2 | `ΔH` accuracy |
+| 3 | `ΔV` accuracy |
+| 4 | UTC time as `hh:mm:ssZ`, without the date |
+
+Double-size text has space for six characters. Thus, this panel uses shorter labels:
+
+| 128×64 label | 72×40 label |
+| --- | --- |
+| `RTK FIX` | `FIX` |
+| `RTK FIX (!)` | `FIX (!)` |
+| `RTK FLOAT` | `FLOAT` |
+| `GGA STALE` | `STALE` |
+| `OTHER FIX` | `OTHER` |
+
+`FIX` always means GGA quality 4. All other labels, meanings, units, and timeouts are the same as on the 128×64 panel.
+`BLE UP` and `BLE DOWN` replace the two accuracy rows for five seconds.
+
+Some boards of this type have a controller that is compatible with SH1106. Zephyr uses column 30 and a display offset of 12 rows for such a board.
+The firmware does not support these offsets. A picture that is cut off or moved by some pixels is a sign of this controller.
+The user confirmed complete, correctly positioned text on one board of this type with the SSD1306 values.
+
 ## Status labels
 
 The display updates about once per second. There is no title row.
+This section describes the 128×64 layout.
 
 - Top: GGA fix quality in double-size text, with a smaller stale-correction warning when applicable.
 - Middle: receiver UTC date and time in small text, formatted as `yyyy/mm/dd hh:mm:ssZ`.
@@ -94,6 +133,7 @@ This measures incoming data activity, not the age of the correction content or s
 
 The firmware probes the display at startup. If it is absent, the firmware skips display updates and continues GNSS/BLE operation.
 I2C operations use a five-millisecond driver timeout. Display transfers are synchronous and add loop latency, not a separate task.
+If a transfer fails during a frame on the 72×40 panel, the firmware stops that frame and sends a full frame at the next update.
 If a later probe fails, updates stop until the ESP32 restarts. Hot-plug recovery is not supported.
 The user confirmed clean, readable output on the 128×64 SSD1306 after correcting the earlier 64×48 configuration.
 Sustained forwarding throughput with the display still requires hardware checks.

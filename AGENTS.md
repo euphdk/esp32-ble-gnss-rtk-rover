@@ -6,11 +6,11 @@ This project is PlatformIO and Arduino firmware for an ESP32 BLE GNSS RTK rover 
 
 - The ESP32 forwards the receiver's NMEA and binary output to the phone over a BLE UART service.
 - The ESP32 forwards the phone's RTCM corrections to the receiver UART without changes.
-- The optional 128×64 SSD1306 OLED shows fix quality, UTC date and time, GST accuracy, correction staleness, and BLE connection notifications.
+- The optional 128×64 SSD1306 OLED, or the built-in 72×40 OLED on one ESP32-C3 board, shows fix quality, UTC date and time, GST accuracy, correction staleness, and BLE connection notifications.
 - The receiver computes the RTK solution. The current firmware does not change the receiver's position data. A feature can change it under the Stream Integrity rule.
 
 The default target is the Seeed Studio XIAO ESP32-C6 with a Quectel LC29H(DA) and the OLED (`xiao-esp32-c6-lc29h-da-oled`).
-ESP32-C3 SuperMini and ESP32-S3 targets, and u-blox ZED-F9P receiver targets, remain supported. `platformio.ini` defines all environments.
+ESP32-C3 SuperMini, ESP32-C3 with built-in 0.42-inch OLED (`esp32-c3-042-lc29h-da-oled`), and ESP32-S3 targets, and u-blox ZED-F9P receiver targets, remain supported. `platformio.ini` defines all environments.
 
 Source layout:
 

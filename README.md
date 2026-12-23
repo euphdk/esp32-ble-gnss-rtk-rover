@@ -2,6 +2,7 @@
 
 A **Seeed Studio XIAO ESP32-C6 + Quectel LC29H(DA) + 128×64 SSD1306 OLED** rover for SW Maps.
 The XIAO uses the **Grove Base for XIAO with battery management**. ESP32-C3 SuperMini and ESP32-S3 targets remain available.
+An [ESP32-C3 board with a built-in 0.42-inch OLED](docs/hardware.md#esp32-c3-with-built-in-042-inch-oled) is also supported.
 The ESP32 forwards receiver data over BLE and sends the phone's RTCM corrections to the receiver.
 The OLED shows fix quality, UTC date/time, and GST accuracy, with brief BLE connection notifications. The receiver computes the RTK solution.
 
@@ -20,7 +21,7 @@ Disconnect power before wiring. Use 3.3 V UART and I2C logic, with a shared grou
 | I2C GND | OLED GND |
 | I2C VCC (3.3 V) | OLED VCC |
 
-The display must be a 128×64 SSD1306 at I2C address `0x3C`.
+For this target, the display must be a 128×64 SSD1306 at I2C address `0x3C`.
 Confirm the receiver carrier's UART routing and power connections before use.
 The user confirmed that the LC29H carrier works from 3.3 V at `V`. Check the supply's total current capacity.
 See [hardware details](docs/hardware.md) and the [battery power plan](docs/battery-power.md) before assembly.
