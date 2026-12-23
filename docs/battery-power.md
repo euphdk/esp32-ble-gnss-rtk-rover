@@ -70,7 +70,8 @@ Do not connect the ZED-F9P carrier's power input to the external 3.3 V regulator
 The switched `OUT+` supply is approximately the cell voltage, about 3.0–4.2 V, not regulated 3.3 V.
 Do not connect it directly to the LC29H carrier without confirming the carrier's full input voltage range.
 
-The C3 uses GPIO4 for GNSS RX and GPIO5 for GNSS TX. If enabled, the OLED uses GPIO6 for SDA and GPIO7 for SCL.
+The C3 SuperMini uses GPIO4 for GNSS RX and GPIO5 for GNSS TX. If enabled, the OLED uses GPIO6 for SDA and GPIO7 for SCL.
+The C3 board with a built-in OLED uses [other pins](hardware.md#esp32-c3-with-built-in-042-inch-oled).
 Connect the LC29H(DA) carrier's `G` contact to `OUT-`.
 
 ## Checks before assembly

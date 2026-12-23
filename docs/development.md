@@ -22,6 +22,7 @@ Direct PlatformIO commands use the same default. Override it with `-e`.
 | `esp32-c3-lc29h-da` | C3 SuperMini | LC29H(DA) | No |
 | `esp32-c3-oled` | C3 SuperMini | ZED-F9P | Yes |
 | `esp32-c3` | C3 SuperMini | ZED-F9P | No |
+| `esp32-c3-042-lc29h-da-oled` | C3 with built-in 0.42-inch OLED | LC29H(DA) | Yes, 72×40 |
 | `esp32-s3-lc29h-da-oled` | S3 N16R8 | LC29H(DA) | Yes |
 | `esp32-s3-lc29h-da` | S3 N16R8 | LC29H(DA) | No |
 | `esp32-s3-oled` | S3 N16R8 | ZED-F9P | Yes |
@@ -29,6 +30,7 @@ Direct PlatformIO commands use the same default. Override it with `-e`.
 
 The ESP32-S3 N16R8 has 16 MB flash and 8 MB octal PSRAM.
 The ESP32-C3 SuperMini uses the `esp32-c3-devkitm-1` board definition, with 4 MB flash and no PSRAM.
+The C3 board with a built-in OLED uses the same board definition, but [different GNSS and OLED pins](hardware.md#esp32-c3-with-built-in-042-inch-oled).
 The XIAO C6 uses `seeed_xiao_esp32c6`, with 4 MB flash and no PSRAM.
 Its profiles use the Grove Base's labeled Serial and I2C ports. See [wiring](hardware.md#xiao-esp32-c6-with-grove-base).
 The original ZED-F9P environments use 38400 baud without startup commands.
@@ -85,6 +87,14 @@ The C6 profiles use automatic port selection unless you set `PORT`.
 If upload fails, hold BOOT while pressing RESET, release BOOT, and retry with the detected USB port.
 
 ESP32-S3: use the board's USB-to-UART connector for upload and diagnostic output. The receiver's USB port is separate.
+
+ESP32-C3 with built-in OLED: use its USB-C port for upload and diagnostics. The port selection is automatic unless you set `PORT`.
+If upload fails, hold `BO0` while you connect the USB cable, then release it and try again:
+
+```sh
+make upload ENV=esp32-c3-042-lc29h-da-oled PORT=/path/to/c3-port
+make monitor ENV=esp32-c3-042-lc29h-da-oled PORT=/path/to/c3-port
+```
 
 ESP32-C3 SuperMini: the board exposes only its native USB connection, without a USB-to-UART bridge.
 The C3 builds enable the USB CDC console with `ARDUINO_USB_CDC_ON_BOOT=1` and `ARDUINO_USB_MODE=1`.
@@ -145,6 +155,7 @@ The tests cover:
 - Bluetooth MAC suffix formatting, including leading zeros in device names.
 - Binary RTCM byte-preserving forwarding, including short writes.
 - Status quality labels, malformed input, freshness boundaries, timer wraparound, and BLE labels.
+- 72×40 OLED labels, frame position in the controller memory, rejected transfers, and short writes.
 - Receiver baud selection, command bytes, checksums, delays, repeated boots, and write failure without receiver responses.
 
 The host tests do not compile or emulate the ESP32 BLE stack or OLED hardware.

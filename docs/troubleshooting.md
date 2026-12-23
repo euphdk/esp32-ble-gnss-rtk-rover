@@ -77,7 +77,7 @@ Rejected chunks remain buffered for retry.
 `[ble buffers]` shows free NimBLE packet buffers and free heap to help diagnose stalls.
 
 - If `gnss_rx_bytes` stays zero, check receiver power, shared ground, and receiver TX to GNSS RX wiring.
-  Use GPIO4 on the ESP32-C3 or GPIO16 on the ESP32-S3.
+  Use GPIO4 on the ESP32-C3 SuperMini, GPIO20 on the ESP32-C3 with built-in OLED, or GPIO16 on the ESP32-S3.
 - If bytes arrive without valid NMEA, compare the receiver's UART1 baud rate with the startup log.
 - If the text sample is unreadable, check baud rate and signal levels. Binary UBX output can also produce unreadable text.
 - If `nmea` increases but `gga` stays zero, enable GGA output on receiver UART1.
@@ -126,6 +126,8 @@ The earlier prototype documentation described all receiver hardware as unverifie
 The user confirmed clean, readable output with the 128×64 SSD1306 attached after correcting the framebuffer dimensions.
 Remaining hardware checks include long-duration reliability and sustained BLE throughput with the OLED attached.
 The ESP32-S3 build remains unverified against the receiver hardware.
+On the ESP32-C3 with a built-in 72×40 OLED, the firmware starts, and the user confirmed the startup screen.
+That check had no receiver data. The receiver UART, BLE connection, and SW Maps checks are pending for this board.
 
 The notification size now follows the negotiated ATT MTU. See the [notification stream](ble-protocol.md#notification-stream).
 The validation results above used 20-byte notifications.

@@ -6,13 +6,25 @@
 #include "gnss_receiver.h"
 
 // UART1 pins come from the PlatformIO environment build flags
-// (S3: GPIO16/17, C3: GPIO4/5, XIAO C6: GPIO17/16). Defaults keep the S3 wiring.
+// (S3: GPIO16/17, C3: GPIO4/5, C3 0.42 OLED: GPIO20/21, XIAO C6: GPIO17/16).
+// Defaults keep the S3 wiring.
 #ifndef GNSS_RX_PIN
 #define GNSS_RX_PIN 16
 #endif
 
 #ifndef GNSS_TX_PIN
 #define GNSS_TX_PIN 17
+#endif
+
+#define OLED_PANEL_128X64 0
+#define OLED_PANEL_72X40 1
+
+#ifndef OLED_PANEL
+#define OLED_PANEL OLED_PANEL_128X64
+#endif
+
+#if OLED_PANEL != OLED_PANEL_128X64 && OLED_PANEL != OLED_PANEL_72X40
+#error "Unsupported OLED_PANEL"
 #endif
 
 namespace config {
@@ -31,6 +43,7 @@ constexpr uint32_t kCorrectionStaleMs = 10000;
 constexpr int kOledSdaPin = OLED_SDA_PIN;
 constexpr int kOledSclPin = OLED_SCL_PIN;
 constexpr uint8_t kOledAddress = 0x3c;
+constexpr bool kOled72x40 = OLED_PANEL == OLED_PANEL_72X40;
 static_assert(kOledSdaPin != kGnssRxPin && kOledSdaPin != kGnssTxPin &&
               kOledSclPin != kGnssRxPin && kOledSclPin != kGnssTxPin &&
               kOledSdaPin != kOledSclPin, "OLED and GNSS pins must be separate");
