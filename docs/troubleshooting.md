@@ -27,6 +27,8 @@ SW Maps needs GGA and RMC for position and time, GSA and GSV for satellite data,
 Confirm that the receiver firmware supports GST and accepts the command to enable it.
 Check for complete `$GNGST` or `$GPGST` sentences on the receiver UART and through BLE.
 The serial console's 64-byte samples do not capture every sentence.
+Without a position, the LC29H(DA) sends GST with empty fields, for example `$GNGST,202849.091,,,,,,,*5A`.
+The OLED then shows `N/A`. Check the antenna and the sky view before you change the GST configuration.
 
 GST values describe receiver-estimated errors, not guaranteed real-world accuracy.
 They do not establish that RTK corrections are active.
@@ -127,7 +129,8 @@ The user confirmed clean, readable output with the 128×64 SSD1306 attached afte
 Remaining hardware checks include long-duration reliability and sustained BLE throughput with the OLED attached.
 The ESP32-S3 build remains unverified against the receiver hardware.
 On the ESP32-C3 with a built-in 72×40 OLED, the firmware starts, and the user confirmed the startup screen.
-That check had no receiver data. The receiver UART, BLE connection, and SW Maps checks are pending for this board.
+With an LC29H(DA) (`LC29HDANR11A05S_RSA`) on GPIO20 and GPIO21, the receiver accepted the GST command and sent 17 sentences each second, with zero checksum errors.
+The receiver had no position in this check. The checks with a position, a BLE connection, and SW Maps are pending for this board.
 
 The notification size now follows the negotiated ATT MTU. See the [notification stream](ble-protocol.md#notification-stream).
 The validation results above used 20-byte notifications.

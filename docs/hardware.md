@@ -92,7 +92,8 @@ The firmware console uses USB, not UART0.
 
 The current rating of the board's 3.3 V regulator is not known.
 Check it against the total load of the ESP32-C3, OLED, receiver, and antenna before you supply the receiver from `V3`.
-Upload, startup, and the startup screen on the OLED are confirmed on this board. The checks with the receiver and with a BLE connection are pending.
+Upload, startup, the startup screen on the OLED, and the receiver UART in both directions are confirmed on this board.
+The checks with a position and with a BLE connection are pending.
 
 Sources: the seller's pinout and parameters, and the
 [Zephyr board definition for an equivalent board](https://docs.zephyrproject.org/latest/boards/01space/esp32c3_042_oled/doc/index.html) for the OLED pins.
